@@ -52,7 +52,7 @@ export default function HomeScreen() {
         <Section title="Hot Deals" onSeeAll={() => nav.navigate('Menu')}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hRow}>
             {deals.slice(0, 6).map((d) => (
-              <Pressable key={d.id} style={styles.dealCard} onPress={() => nav.navigate('Menu')}>
+              <Pressable key={d.slug} style={styles.dealCard} onPress={() => nav.navigate('Menu')}>
                 <FoodImage uri={d.image_url} name={d.name} style={styles.dealImg} />
                 <View style={{ padding: 10, gap: 4 }}>
                   {d.tag ? <Badge label={d.tag} /> : null}
@@ -73,7 +73,7 @@ export default function HomeScreen() {
           <View style={{ gap: 12 }}>
             {specials.map((item) => (
               <Pressable
-                key={item.id}
+                key={item.slug}
                 style={styles.itemRow}
                 onPress={() => nav.navigate('Menu', { category: item.category_slug })}
               >

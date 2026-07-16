@@ -10,10 +10,10 @@ export const ordersApi = {
   }) => {
     const items = input.lines
       .filter((l) => l.kind === 'item')
-      .map((l) => ({ variant_id: l.refId, quantity: l.quantity }));
+      .map((l) => ({ item_slug: l.itemSlug, size: l.size ?? null, quantity: l.quantity }));
     const deals = input.lines
       .filter((l) => l.kind === 'deal')
-      .map((l) => ({ deal_id: l.refId, quantity: l.quantity, selections: l.selections ?? [] }));
+      .map((l) => ({ deal_slug: l.dealSlug, quantity: l.quantity, selections: l.selections ?? [] }));
 
     return api
       .post<{ message: string; order: ApiOrder }>(

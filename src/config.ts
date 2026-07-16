@@ -16,9 +16,20 @@ const PROD_API = 'https://api.genzfoods.pk/api/v1';
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || PROD_API;
 
+/**
+ * The menu is read directly from the genz-admin public feed (source of truth),
+ * cached in AsyncStorage. Auth, checkout and orders still go through
+ * API_BASE_URL (genz-web-apis).
+ */
+const PROD_ADMIN_MENU_URL = 'https://api.admin.genzfoods.pk/api/public/menu';
+
+export const ADMIN_MENU_URL =
+  process.env.EXPO_PUBLIC_ADMIN_MENU_URL?.trim() || PROD_ADMIN_MENU_URL;
+
 /** Storage keys (AsyncStorage). Mirror the web app's naming where sensible. */
 export const STORAGE_KEYS = {
   token: 'genz_api_token',
   user: 'genz_current_user',
   cart: 'genz_cart_v2',
+  menu: 'genz_menu_cache_v1',
 } as const;

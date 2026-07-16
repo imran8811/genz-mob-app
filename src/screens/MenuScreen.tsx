@@ -37,7 +37,8 @@ export default function MenuScreen() {
   const sectionY = useRef<Record<string, number>>({});
   const suppressSpy = useRef(false);
   const [activeTab, setActiveTab] = useState('');
-  const [selected, setSelected] = useState<Record<number, number>>({});
+  // item slug -> chosen size label ('' for single-price items)
+  const [selected, setSelected] = useState<Record<string, string>>({});
 
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   const [picks, setPicks] = useState<string[]>([]);
@@ -62,8 +63,8 @@ export default function MenuScreen() {
 
   const variantOf = useCallback(
     (item: MenuItem): Variant | null => {
-      const id = selected[item.id];
-      return item.variants.find((v) => v.id === id) ?? item.variants[0] ?? null;
+      const label = selected[item.slug];
+      return item.variants.find((v) => (v.label ?? '') === label) ?? item.variants[0] ?? null;
     },
     [selected],
   );
@@ -92,9 +93,10 @@ export default function MenuScreen() {
     const v = variantOf(item);
     if (!v) return;
     cart.add({
-      key: `item:${v.id}`,
+      key: `item:${item.slug}:${v.label ?? ''}`,
       kind: 'item',
-      refId: v.id,
+      itemSlug: item.slug,
+      size: v.label,
       name: item.name,
       variantLabel: v.label,
       image: item.image_url,
@@ -115,9 +117,9 @@ export default function MenuScreen() {
 
   function addDeal(deal: Deal, chosen: string[]) {
     cart.add({
-      key: chosen.length ? `deal:${deal.id}:${chosen.join('|')}` : `deal:${deal.id}`,
+      key: chosen.length ? `deal:${deal.slug}:${chosen.join('|')}` : `deal:${deal.slug}`,
       kind: 'deal',
-      refId: deal.id,
+      dealSlug: deal.slug,
       name: deal.name,
       variantLabel: deal.selection_size,
       image: deal.image_url,
@@ -162,7 +164,7 @@ export default function MenuScreen() {
       >
         {categories.map((cat) => (
           <View
-            key={cat.id}
+            key={cat.slug}
             onLayout={(e) => (sectionY.current[cat.slug] = e.nativeEvent.layout.y)}
             style={styles.section}
           >
@@ -170,12 +172,14 @@ export default function MenuScreen() {
             <View style={{ gap: 12 }}>
               {cat.items.map((item) => (
                 <ItemCard
-                  key={item.id}
+                  key={item.slug}
                   item={item}
                   category={cat}
                   currencySymbol={currencySymbol}
                   selectedVariant={variantOf(item)}
-                  onSelectVariant={(v) => setSelected((s) => ({ ...s, [item.id]: v.id }))}
+                  onSelectVariant={(v) =>
+                    setSelected((s) => ({ ...s, [item.slug]: v.label ?? '' }))
+                  }
                   onAdd={() => addItem(item)}
                 />
               ))}
@@ -192,7 +196,7 @@ export default function MenuScreen() {
             <View style={{ gap: 12 }}>
               {deals.map((deal) => (
                 <DealCard
-                  key={deal.id}
+                  key={deal.slug}
                   deal={deal}
                   currencySymbol={currencySymbol}
                   onAdd={() => startDeal(deal)}
@@ -276,10 +280,10 @@ function ItemCard({
       {sized && (
         <View style={styles.sizeRow}>
           {item.variants.map((v) => {
-            const active = selectedVariant?.id === v.id;
+            const active = selectedVariant?.label === v.label;
             return (
               <Pressable
-                key={v.id}
+                key={v.label ?? 'single'}
                 onPress={() => onSelectVariant(v)}
                 style={[styles.sizeChip, active && styles.sizeChipActive]}
               >
@@ -376,7 +380,7 @@ function DealBuilderModal({
                         const active = pick === opt.name;
                         return (
                           <Pressable
-                            key={opt.id}
+                            key={opt.slug}
                             onPress={() => onSetPick(i, opt.name)}
                             style={[styles.pickChip, active && styles.pickChipActive]}
                           >

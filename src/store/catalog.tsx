@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { catalogApi } from '@/api/catalog';
+import { STORAGE_KEYS } from '@/config';
 import { Category, Deal, SiteInfo } from '@/types';
 
 interface CatalogState {
@@ -15,6 +17,11 @@ interface CatalogState {
 
 const CatalogContext = createContext<CatalogState | null>(null);
 
+interface MenuCache {
+  categories: Category[];
+  deals: Deal[];
+}
+
 export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const [site, setSite] = useState<SiteInfo | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -25,24 +32,51 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const [s, cats, dls] = await Promise.all([
-        catalogApi.site(),
-        catalogApi.menu(),
-        catalogApi.deals(),
-      ]);
-      setSite(s);
-      setCategories(cats);
-      setDeals(dls);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load the menu.');
-    } finally {
-      setLoading(false);
-    }
+
+    // Site (restaurant/currency/delivery) — non-fatal if it fails.
+    const sitePromise = catalogApi
+      .site()
+      .then(setSite)
+      .catch(() => {});
+
+    // Menu + deals come from the genz-admin feed; on failure keep the cache.
+    const menuPromise = catalogApi
+      .menu()
+      .then(async ({ categories: cats, deals: dls }) => {
+        setCategories(cats);
+        setDeals(dls);
+        try {
+          await AsyncStorage.setItem(
+            STORAGE_KEYS.menu,
+            JSON.stringify({ categories: cats, deals: dls } satisfies MenuCache),
+          );
+        } catch {
+          /* ignore storage errors */
+        }
+      })
+      .catch((e) => {
+        setError(e instanceof Error ? e.message : 'Failed to load the menu.');
+      });
+
+    await Promise.all([sitePromise, menuPromise]);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    load();
+    (async () => {
+      // Paint instantly from the cached menu, then refresh from the feed.
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEYS.menu);
+        if (raw) {
+          const cached = JSON.parse(raw) as MenuCache;
+          setCategories(cached.categories ?? []);
+          setDeals(cached.deals ?? []);
+        }
+      } catch {
+        /* ignore */
+      }
+      await load();
+    })();
   }, [load]);
 
   const value = useMemo<CatalogState>(
